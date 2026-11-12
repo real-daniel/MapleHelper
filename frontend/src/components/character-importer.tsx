@@ -34,6 +34,7 @@ type CharacterProfile = ImportedCharacter & {
 type ProfilePointerDrag = {
   pointerId: number;
   profileId: number;
+  profile: CharacterProfile;
   startX: number;
   startY: number;
   originLeft: number;
@@ -211,6 +212,7 @@ export function CharacterImporter() {
     pointerDrag.current = {
       pointerId: event.pointerId,
       profileId: profile.id,
+      profile,
       startX: event.clientX,
       startY: event.clientY,
       originLeft: rect.left,
@@ -219,19 +221,19 @@ export function CharacterImporter() {
       height: rect.height,
       started: false,
     };
-    event.currentTarget.setPointerCapture(event.pointerId);
   }
 
-  function updateProfileDrag(event: ReactPointerEvent<HTMLButtonElement>, profile: CharacterProfile) {
+  function updateProfileDrag(event: ReactPointerEvent<HTMLDivElement>) {
     const drag = pointerDrag.current;
-    if (!drag || drag.pointerId !== event.pointerId || drag.profileId !== profile.id) return;
+    if (!drag || drag.pointerId !== event.pointerId) return;
     const deltaX = event.clientX - drag.startX;
     const deltaY = event.clientY - drag.startY;
     if (!drag.started) {
       if (Math.hypot(deltaX, deltaY) < 5) return;
       drag.started = true;
       suppressProfileClick.current = true;
-      setDraggingProfileId(profile.id);
+      event.currentTarget.setPointerCapture(event.pointerId);
+      setDraggingProfileId(drag.profileId);
     }
     event.preventDefault();
     const rosterElement = roster.current;
@@ -240,7 +242,7 @@ export function CharacterImporter() {
     const left = clamp(drag.originLeft + deltaX, rosterBounds.left, Math.max(rosterBounds.left, rosterBounds.right - drag.width));
     const top = clamp(drag.originTop + deltaY, rosterBounds.top, Math.max(rosterBounds.top, rosterBounds.bottom - drag.height));
     setDragOverlay({
-      profile,
+      profile: drag.profile,
       left,
       top,
       width: drag.width,
@@ -251,16 +253,24 @@ export function CharacterImporter() {
     if (targetProfileId != null) moveDraggedProfile(targetProfileId);
   }
 
-  function releaseProfileDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+  function releaseProfileDrag(event: ReactPointerEvent<HTMLDivElement>) {
     const drag = pointerDrag.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
     pointerDrag.current = null;
     setDragOverlay(null);
     if (drag.started) finishProfileDrag();
     else {
       draggedProfileId.current = null;
     }
+  }
+
+  function recoverLostProfileDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = pointerDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    pointerDrag.current = null;
+    setDragOverlay(null);
+    if (drag.started) finishProfileDrag();
+    else draggedProfileId.current = null;
   }
 
   function moveDraggedProfile(targetProfileId: number) {
@@ -319,7 +329,7 @@ export function CharacterImporter() {
         <button className="primary-button" type="button" onClick={() => setCharacterView("manage")}>+ Add character</button>
       </div>
 
-      <div className="character-roster" aria-label="Your characters" ref={roster}>
+      <div className="character-roster" aria-label="Your characters" ref={roster} onPointerMove={updateProfileDrag} onPointerUp={releaseProfileDrag} onPointerCancel={releaseProfileDrag} onLostPointerCapture={recoverLostProfileDrag}>
         {profiles.map((profile) => (
           <button
             className={`character-tile${draggingProfileId === profile.id ? " dragging" : ""}`}
@@ -333,9 +343,6 @@ export function CharacterImporter() {
               setSelectedProfileId(String(profile.id)); setActiveEquipmentPreset(1); setCharacterView("overview"); void loadEquipment(String(profile.id));
             }}
             onPointerDown={(event) => prepareProfileDrag(event, profile)}
-            onPointerMove={(event) => updateProfileDrag(event, profile)}
-            onPointerUp={releaseProfileDrag}
-            onPointerCancel={releaseProfileDrag}
           >
             <span className="character-portrait">
               {profile.imageUrl ? <Image src={profile.imageUrl} alt="" width={68} height={68} draggable={false} unoptimized /> : profile.name.slice(0, 1)}
