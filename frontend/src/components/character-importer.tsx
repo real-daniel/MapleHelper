@@ -203,7 +203,7 @@ export function CharacterImporter() {
   }
 
   function prepareProfileDrag(event: ReactPointerEvent<HTMLButtonElement>, profile: CharacterProfile) {
-    if (event.button !== 0 || pointerDrag.current) return;
+    if (event.button !== 0 || !event.isPrimary || pointerDrag.current) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const order = profiles.map((profile) => profile.id);
     dragStartOrder.current = order;
@@ -221,6 +221,8 @@ export function CharacterImporter() {
       height: rect.height,
       started: false,
     };
+    // Keep a click on its button and receive a release even before the drag threshold.
+    event.currentTarget.setPointerCapture(event.pointerId);
   }
 
   function updateProfileDrag(event: ReactPointerEvent<HTMLDivElement>) {
@@ -249,57 +251,62 @@ export function CharacterImporter() {
       height: drag.height,
     });
 
-    const targetProfileId = nearestProfileId(rosterElement, left + drag.width / 2, top + drag.height / 2);
-    if (targetProfileId != null) moveDraggedProfile(targetProfileId);
+    const targetSlot = nearestProfileSlot(rosterElement, left + drag.width / 2, top + drag.height / 2);
+    if (targetSlot !== -1) moveDraggedProfile(drag.profileId, targetSlot);
   }
 
   function releaseProfileDrag(event: ReactPointerEvent<HTMLDivElement>) {
     const drag = pointerDrag.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
+    endProfileDrag(drag, event.type === "pointerup");
+  }
+
+  function endProfileDrag(drag: ProfilePointerDrag, dropped: boolean) {
     pointerDrag.current = null;
+    draggedProfileId.current = null;
+    if (!drag.started) return;
     setDragOverlay(null);
-    if (drag.started) finishProfileDrag();
-    else {
-      draggedProfileId.current = null;
-    }
+    setDraggingProfileId(null);
+    window.setTimeout(() => { suppressProfileClick.current = false; }, 0);
+    const nextOrder = dragOrder.current;
+    const previousOrder = dragStartOrder.current;
+    if (nextOrder.every((id, index) => id === previousOrder[index])) return;
+    if (dropped) void saveProfileOrder(nextOrder, previousOrder);
+    else restoreProfileOrder(previousOrder);
   }
 
   function recoverLostProfileDrag(event: ReactPointerEvent<HTMLDivElement>) {
     const drag = pointerDrag.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
-    pointerDrag.current = null;
-    setDragOverlay(null);
-    if (drag.started) finishProfileDrag();
-    else draggedProfileId.current = null;
+    // The button's loss bubbles here when capture is intentionally transferred.
+    if (drag.started && event.target !== event.currentTarget) return;
+    endProfileDrag(drag, false);
   }
 
-  function moveDraggedProfile(targetProfileId: number) {
-    const draggedId = draggedProfileId.current;
-    if (draggedId == null || draggedId === targetProfileId) return;
+  function moveDraggedProfile(draggedId: number, targetSlot: number) {
+    const order = dragOrder.current;
+    const from = order.indexOf(draggedId);
+    if (from < 0 || from === targetSlot || targetSlot >= order.length) return;
+    const nextOrder = [...order];
+    nextOrder.splice(from, 1);
+    nextOrder.splice(targetSlot, 0, draggedId);
+    // Pointer-up can arrive before React runs the state updater.
+    dragOrder.current = nextOrder;
     pendingTileRects.current = captureProfileTileRects();
     setProfiles((current) => {
       const from = current.findIndex((profile) => profile.id === draggedId);
-      const to = current.findIndex((profile) => profile.id === targetProfileId);
-      if (from < 0 || to < 0 || from === to) {
-        pendingTileRects.current = null;
-        return current;
-      }
+      if (from < 0 || from === targetSlot) return current;
       const reordered = [...current];
       const [dragged] = reordered.splice(from, 1);
-      reordered.splice(to, 0, dragged);
-      dragOrder.current = reordered.map((profile) => profile.id);
+      reordered.splice(targetSlot, 0, dragged);
       return reordered;
     });
   }
 
-  function finishProfileDrag() {
-    setDraggingProfileId(null);
-    draggedProfileId.current = null;
-    window.setTimeout(() => { suppressProfileClick.current = false; }, 0);
-    const nextOrder = dragOrder.current;
-    const previousOrder = dragStartOrder.current;
-    if (nextOrder.length === 0 || nextOrder.every((id, index) => id === previousOrder[index])) return;
-    void saveProfileOrder(nextOrder, previousOrder);
+  function restoreProfileOrder(previousOrder: number[]) {
+    const positions = new Map(previousOrder.map((id, index) => [id, index]));
+    setProfiles((current) => [...current].sort((a, b) =>
+      (positions.get(a.id) ?? Infinity) - (positions.get(b.id) ?? Infinity)));
   }
 
   async function saveProfileOrder(profileIds: number[], previousOrder: number[]) {
@@ -314,10 +321,7 @@ export function CharacterImporter() {
         throw new Error(body.message ?? "Could not save character order.");
       }
     } catch (error) {
-      setProfiles((current) => {
-        const byId = new Map(current.map((profile) => [profile.id, profile]));
-        return previousOrder.map((id) => byId.get(id)).filter((profile): profile is CharacterProfile => Boolean(profile));
-      });
+      restoreProfileOrder(previousOrder);
       setMessage(error instanceof Error ? error.message : "Could not save character order.");
     }
   }
@@ -438,14 +442,18 @@ function captureProfileTileRects() {
   ]));
 }
 
-function nearestProfileId(roster: HTMLDivElement, clientX: number, clientY: number) {
-  let nearest: { id: number; distance: number } | null = null;
-  for (const tile of roster.querySelectorAll<HTMLElement>("[data-profile-id]")) {
+function nearestProfileSlot(roster: HTMLDivElement, clientX: number, clientY: number) {
+  let nearestSlot = -1;
+  let nearestDistance = Infinity;
+  roster.querySelectorAll<HTMLElement>("[data-profile-id]").forEach((tile, slot) => {
     const rect = untransformedRect(tile);
     const distance = Math.hypot(clientX - (rect.left + rect.width / 2), clientY - (rect.top + rect.height / 2));
-    if (!nearest || distance < nearest.distance) nearest = { id: Number(tile.dataset.profileId), distance };
-  }
-  return nearest && Number.isInteger(nearest.id) ? nearest.id : null;
+    if (distance < nearestDistance) {
+      nearestSlot = slot;
+      nearestDistance = distance;
+    }
+  });
+  return nearestSlot;
 }
 
 function untransformedRect(element: HTMLElement) {
