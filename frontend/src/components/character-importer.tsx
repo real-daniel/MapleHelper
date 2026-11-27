@@ -184,6 +184,7 @@ export function CharacterImporter() {
   }
 
   async function deleteProfile(id: number) {
+    if (!window.confirm("Remove this character and their saved drop history?")) return;
     setMessage("");
     try {
       const response = await apiFetch(`/api/v1/profiles/${id}`, { method: "DELETE" });

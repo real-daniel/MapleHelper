@@ -114,8 +114,8 @@ label { display: grid; gap: 5px; color: var(--muted); font-size: 12px; font-weig
 .auth-user img { border-radius: 50%; }
 .auth-user span { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-shell { border-top: 1px solid var(--border); }
-.app-tabs { display: flex; gap: 24px; max-width: 1200px; margin: 0 auto; padding: 0 24px; border-bottom: 1px solid var(--border); }
-.app-tabs button { display: flex; min-height: 48px; align-items: center; gap: 7px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-weight: 540; }
+.app-tabs { display: flex; gap: clamp(12px, 3vw, 24px); max-width: 1200px; margin: 0 auto; padding: 0 24px; overflow-x: auto; border-bottom: 1px solid var(--border); }
+.app-tabs button { display: flex; flex-shrink: 0; min-height: 48px; align-items: center; gap: 7px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-weight: 540; }
 .app-tabs button:hover { color: var(--text); }
 .app-tabs button[aria-pressed="true"] { border-bottom-color: var(--accent); color: var(--text); }
 .app-tabs svg { width: 16px; height: 16px; fill: currentColor; }
@@ -129,6 +129,22 @@ section { margin-top: 16px; padding: 20px; border: 1px solid var(--border); bord
 .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .section-heading h2 { margin-bottom: 0; }
 .field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.drop-workspace { max-width: 1200px; }
+.drop-workspace section > :last-child { margin-bottom: 0; }
+.drop-filters { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.drop-filters h2 { margin-bottom: 0; }
+.drop-filters label { min-width: min(100%, 175px); }
+.drop-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; min-width: 0; width: 100%; margin: 0; padding: 0; border: 0; }
+.drop-form label { flex: 1 1 130px; }
+.drop-form .drop-item-field { flex-basis: 220px; }
+.drop-form select { min-width: 0; }
+.drop-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.drop-workspace .drop-actions button { width: auto; }
+.drop-workspace .table-scroll table { min-width: 630px; }
+.drop-feedback { margin: 12px 0 0; }
+.drop-item-counts { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+.drop-item-counts summary { width: fit-content; cursor: pointer; font-weight: 600; }
+.drop-item-counts table { margin-top: 12px; }
 .equivalency-table input { min-width: 90px; width: 100%; }
 .percent-input { display: flex; align-items: center; gap: 6px; }
 .percent-input input { flex: 1; }
