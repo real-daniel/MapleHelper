@@ -32,7 +32,7 @@ export const BOSSES: BossDefinition[] = [
   { key: "gloom", name: "Gloom", period: "WEEKLY", difficulties: [{ name: "Normal", crystalValue: 297_680_000 }, { name: "Chaos", crystalValue: 563_950_000 }] },
   { key: "darknell", name: "Darknell", period: "WEEKLY", difficulties: [{ name: "Normal", crystalValue: 316_880_000 }, { name: "Hard", crystalValue: 667_920_000 }] },
   { key: "verus-hilla", name: "Verus Hilla", period: "WEEKLY", difficulties: [{ name: "Normal", crystalValue: 581_880_000 }, { name: "Hard", crystalValue: 762_110_000 }] },
-  { key: "chosen-seren", name: "Chosen Seren", period: "WEEKLY", difficulties: [{ name: "Normal", crystalValue: 889_020_000 }, { name: "Hard", crystalValue: 1_100_000_000 }] },
+  { key: "chosen-seren", name: "Chosen Seren", period: "WEEKLY", difficulties: [{ name: "Normal", crystalValue: 889_020_000 }, { name: "Hard", crystalValue: 1_100_000_000 }, { name: "Extreme", crystalValue: 4_235_000_000 }] },
   { key: "kalos", name: "Kalos the Guardian", period: "WEEKLY", difficulties: [{ name: "Easy", crystalValue: 937_500_000 }, { name: "Normal", crystalValue: 1_300_000_000 }, { name: "Chaos", crystalValue: 2_600_000_000 }, { name: "Extreme", crystalValue: 5_200_000_000 }] },
   { key: "first-adversary", name: "First Adversary", period: "WEEKLY", difficulties: [{ name: "Easy", crystalValue: 985_000_000 }, { name: "Normal", crystalValue: 1_370_000_000 }, { name: "Hard", crystalValue: 2_940_000_000 }, { name: "Extreme", crystalValue: 5_880_000_000 }] },
   { key: "kaling", name: "Kaling", period: "WEEKLY", difficulties: [{ name: "Easy", crystalValue: 1_030_000_000 }, { name: "Normal", crystalValue: 1_510_000_000 }, { name: "Hard", crystalValue: 2_990_000_000 }, { name: "Extreme", crystalValue: 6_030_000_000 }] },
