@@ -1,16 +1,22 @@
 import { Hono } from "hono";
-import { DROP_SETS, MAX_DROP_QUANTITY, type DropCharacter, type DropEntry, type DropItem } from "../../shared/drop-tracker";
+import { DROP_SETS, bossWeeklyReset, type DropCharacter, type DropEntry, type DropItem } from "../../shared/drop-tracker";
 import { currentUser, requireAuth, requireCsrf } from "./auth";
 import { asObject, HttpError, integerValue, stringValue } from "./http";
 import type { AppBindings } from "./types";
 
 export const dropTracker = new Hono<AppBindings>();
 
-const catalogItems = `SELECT DISTINCT set_name AS setName, name AS itemName
+const catalogItems = `SELECT DISTINCT set_name AS setName,
+    CASE
+      WHEN set_name = 'Pitched Boss' AND slot = 'POCKET' AND name LIKE 'Cursed %Spellbook' THEN 'Cursed Spellbook'
+      WHEN set_name = 'Pitched Boss' AND slot = 'EMBLEM' AND name LIKE 'Mitra''s Rage:%' THEN 'Mitra''s Rage'
+      ELSE name
+    END AS itemName
   FROM equipment_catalog_items WHERE set_name IN (?,?)`;
 const entryFields = `id, character_profile_id AS characterProfileId, set_name AS setName,
-  item_name AS itemName, dropped_on AS droppedOn, quantity`;
+  item_name AS itemName, weekly_reset AS weeklyReset`;
 const ownsCharacter = "EXISTS (SELECT 1 FROM character_profiles WHERE id=? AND app_user_id=?)";
+const weeklyEntryMatch = "character_profile_id=? AND set_name=? AND item_name=? AND weekly_reset=?";
 
 dropTracker.use("*", requireAuth, requireCsrf);
 
@@ -21,7 +27,7 @@ dropTracker.get("/", async (c) => {
       WHERE app_user_id=? ORDER BY sort_order, id`).bind(userId),
     c.env.DB.prepare(`${catalogItems} ORDER BY itemName COLLATE NOCASE`).bind(...DROP_SETS),
     c.env.DB.prepare(`SELECT ${entryFields} FROM drop_tracker_entries
-      WHERE app_user_id=? ORDER BY dropped_on DESC, id DESC`).bind(userId),
+      WHERE app_user_id=? ORDER BY weekly_reset DESC, id DESC`).bind(userId),
   ]);
   return c.json({ characters: characters.results, items: items.results, entries: entries.results });
 });
@@ -29,13 +35,15 @@ dropTracker.get("/", async (c) => {
 dropTracker.post("/", async (c) => {
   const userId = currentUser(c).id;
   const entry = await parseEntry(c.env.DB, await c.req.json().catch(() => null));
-  const { characterProfileId, setName, itemName, droppedOn, quantity } = entry;
+  const { characterProfileId, setName, itemName, weeklyReset } = entry;
   const saved = await c.env.DB.prepare(`INSERT INTO drop_tracker_entries
-    (app_user_id, character_profile_id, set_name, item_name, dropped_on, quantity)
-    SELECT ?,?,?,?,?,? WHERE ${ownsCharacter} RETURNING ${entryFields}`)
-    .bind(userId, characterProfileId, setName, itemName, droppedOn, quantity, characterProfileId, userId)
+    (app_user_id, character_profile_id, set_name, item_name, weekly_reset)
+    SELECT ?,?,?,?,? WHERE ${ownsCharacter}
+    ON CONFLICT(character_profile_id, set_name, item_name, weekly_reset) DO NOTHING
+    RETURNING ${entryFields}`)
+    .bind(userId, characterProfileId, setName, itemName, weeklyReset, characterProfileId, userId)
     .first<DropEntry>();
-  if (!saved) throw new HttpError(404, "Character profile was not found.");
+  if (!saved) return rejectUnsaved(c.env.DB, entry, userId);
   return c.json(saved, 201);
 });
 
@@ -45,14 +53,14 @@ dropTracker.put("/:id", async (c) => {
   const current = await c.env.DB.prepare(`SELECT ${entryFields} FROM drop_tracker_entries WHERE id=? AND app_user_id=?`)
     .bind(id, userId).first<DropEntry>();
   if (!current) throw new HttpError(404, "Drop entry was not found.");
-  const { characterProfileId, setName, itemName, droppedOn, quantity } =
-    await parseEntry(c.env.DB, await c.req.json().catch(() => null), current);
-  const saved = await c.env.DB.prepare(`UPDATE drop_tracker_entries
-    SET character_profile_id=?, set_name=?, item_name=?, dropped_on=?, quantity=?
+  const entry = await parseEntry(c.env.DB, await c.req.json().catch(() => null), current);
+  const { characterProfileId, setName, itemName, weeklyReset } = entry;
+  const saved = await c.env.DB.prepare(`UPDATE OR IGNORE drop_tracker_entries
+    SET character_profile_id=?, set_name=?, item_name=?, weekly_reset=?
     WHERE id=? AND app_user_id=? AND ${ownsCharacter} RETURNING ${entryFields}`)
-    .bind(characterProfileId, setName, itemName, droppedOn, quantity, id, userId, characterProfileId, userId)
+    .bind(characterProfileId, setName, itemName, weeklyReset, id, userId, characterProfileId, userId)
     .first<DropEntry>();
-  if (!saved) throw new HttpError(404, "Drop entry or character profile was not found.");
+  if (!saved) return rejectUnsaved(c.env.DB, entry, userId);
   return c.json(saved);
 });
 
@@ -72,23 +80,31 @@ function parseId(value: string) {
 async function parseEntry(db: D1Database, value: unknown, current?: DropEntry) {
   const body = asObject(value);
   const characterProfileId = integerValue(body.characterProfileId, "Character", 1, Number.MAX_SAFE_INTEGER);
-  const quantity = integerValue(body.quantity, "Quantity", 1, MAX_DROP_QUANTITY);
   const setName = DROP_SETS.find((set) => set === body.setName);
-  const itemName = stringValue(body.itemName, "Item", 120, true)!;
-  const droppedOn = stringValue(body.droppedOn, "Drop date", 10, true)!;
-  if (characterProfileId == null || quantity == null) throw new HttpError(400, "Character and quantity are required.");
+  const itemName = stringValue(body.itemName, "Item", 120, true);
+  const weeklyReset = stringValue(body.weeklyReset, "Weekly reset", 10, true);
+  if (characterProfileId == null) throw new HttpError(400, "Character is required.");
+  if (!itemName) throw new HttpError(400, "Select an item.");
   if (!setName) throw new HttpError(400, "Select a Pitched or Brilliant Boss item.");
 
-  const date = new Date(droppedOn + "T00:00:00Z");
-  if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(droppedOn) || Number.isNaN(date.valueOf()) ||
-      date.toISOString().slice(0, 10) !== droppedOn) {
-    throw new HttpError(400, "Enter a valid drop date.");
+  const date = new Date(weeklyReset + "T00:00:00Z");
+  if (!weeklyReset || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(weeklyReset) || Number.isNaN(date.valueOf()) ||
+      bossWeeklyReset(date) !== weeklyReset || weeklyReset > bossWeeklyReset(new Date())) {
+    throw new HttpError(400, "Select a current or past weekly boss reset.");
   }
 
   if (current?.setName !== setName || current.itemName !== itemName) {
-    const item = await db.prepare("SELECT 1 FROM equipment_catalog_items WHERE set_name=? AND name=? LIMIT 1")
-      .bind(setName, itemName).first();
+    const item = await db.prepare(`SELECT 1 FROM (${catalogItems}) WHERE setName=? AND itemName=? LIMIT 1`)
+      .bind(...DROP_SETS, setName, itemName).first();
     if (!item) throw new HttpError(400, "Select an item from the chosen boss set.");
   }
-  return { characterProfileId, setName, itemName, droppedOn, quantity };
+  return { characterProfileId, setName, itemName, weeklyReset };
+}
+
+async function rejectUnsaved(db: D1Database, entry: Omit<DropEntry, "id">, userId: number) {
+  const { characterProfileId, setName, itemName, weeklyReset } = entry;
+  const duplicate = await db.prepare(`SELECT id FROM drop_tracker_entries WHERE app_user_id=? AND ${weeklyEntryMatch}`)
+    .bind(userId, characterProfileId, setName, itemName, weeklyReset).first();
+  if (duplicate) throw new HttpError(409, "This character already has this item logged for that weekly reset.");
+  throw new HttpError(404, "Drop entry or character profile was not found.");
 }

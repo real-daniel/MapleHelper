@@ -3,22 +3,18 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiFetch } from "@/lib/api";
 import {
-  DROP_SETS, MAX_DROP_QUANTITY, type DropCharacter, type DropEntry, type DropSet, type DropTrackerData,
+  DROP_SETS, bossWeeklyReset, type DropCharacter, type DropEntry, type DropSet, type DropTrackerData,
 } from "../../../shared/drop-tracker";
 
 const trackerPath = "/api/v1/drop-tracker";
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
+const WEEKS_PER_PAGE = 52;
 const emptyDraft = {
-  characterProfileId: "", setName: DROP_SETS[0] as DropSet, itemName: "", droppedOn: "", quantity: "1",
+  characterProfileId: "", setName: DROP_SETS[0] as DropSet, itemName: "", weeklyReset: "",
 };
 
 function characterLabel(character: DropCharacter) {
   return `${character.name} (${character.world})`;
-}
-
-function localToday() {
-  const now = new Date();
-  return new Date(now.valueOf() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 }
 
 async function dropRequest(path: string, fallback: string, init?: RequestInit) {
@@ -34,6 +30,7 @@ export function DropTracker() {
   const [data, setData] = useState<DropTrackerData | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [draft, setDraft] = useState(emptyDraft);
+  const [weeksShown, setWeeksShown] = useState(WEEKS_PER_PAGE);
   const [editing, setEditing] = useState<DropEntry | null>(null);
   const [characterFilter, setCharacterFilter] = useState("");
   const [setFilter, setSetFilter] = useState("");
@@ -53,7 +50,7 @@ export function DropTracker() {
         setDraft({
           ...emptyDraft,
           characterProfileId: tracker.characters[0] ? String(tracker.characters[0].id) : "",
-          droppedOn: localToday(),
+          weeklyReset: bossWeeklyReset(new Date()),
         });
       } catch (failure) {
         if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Could not load the drop tracker.");
@@ -67,7 +64,7 @@ export function DropTracker() {
     setEditing(entry);
     setDraft({
       characterProfileId: String(entry.characterProfileId), setName: entry.setName, itemName: entry.itemName,
-      droppedOn: entry.droppedOn, quantity: String(entry.quantity),
+      weeklyReset: entry.weeklyReset,
     });
     setError("");
     setStatus("");
@@ -75,7 +72,7 @@ export function DropTracker() {
   }
 
   function resetDraft(characterProfileId: string, setName: DropSet) {
-    setDraft({ ...emptyDraft, characterProfileId, setName, droppedOn: localToday() });
+    setDraft((current) => ({ ...emptyDraft, characterProfileId, setName, weeklyReset: current.weeklyReset }));
     setEditing(null);
   }
 
@@ -89,7 +86,7 @@ export function DropTracker() {
       const response = await dropRequest(editing ? `${trackerPath}/${editing.id}` : trackerPath, "Could not save the drop.", {
         method: editing ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...draft, characterProfileId: Number(draft.characterProfileId), quantity: Number(draft.quantity) }),
+        body: JSON.stringify({ ...draft, characterProfileId: Number(draft.characterProfileId) }),
       });
       const saved: DropEntry = await response.json();
       setData((current) => current && { ...current, entries: [...current.entries.filter((entry) => entry.id !== saved.id), saved] });
@@ -103,7 +100,7 @@ export function DropTracker() {
   }
 
   async function remove(entry: DropEntry) {
-    if (busy || !window.confirm(`Delete the ${entry.itemName} drop logged on ${entry.droppedOn}?`)) return;
+    if (busy || !window.confirm(`Delete the ${entry.itemName} drop for the reset on ${entry.weeklyReset} UTC?`)) return;
     setBusy(true);
     setError("");
     setStatus("");
@@ -136,19 +133,22 @@ export function DropTracker() {
   const characters = new Map(data.characters.map((character) => [character.id, characterLabel(character)]));
   const itemOptions = data.items.filter((item) => item.setName === draft.setName).map((item) => item.itemName);
   if (editing?.setName === draft.setName && !itemOptions.includes(editing.itemName)) itemOptions.push(editing.itemName);
+  const now = new Date();
+  const resetOptions = Array.from({ length: weeksShown }, (_, index) => bossWeeklyReset(now, index));
+  if (!resetOptions.includes(draft.weeklyReset)) resetOptions.push(draft.weeklyReset);
   const entries = data.entries
     .filter((entry) => !characterFilter || String(entry.characterProfileId) === characterFilter)
-    .sort((a, b) => b.droppedOn.localeCompare(a.droppedOn) || b.id - a.id);
+    .sort((a, b) => b.weeklyReset.localeCompare(a.weeklyReset) || b.id - a.id);
   const visibleEntries = entries.filter((entry) => !setFilter || entry.setName === setFilter);
   const totals = { "Pitched Boss": 0, "Brilliant Boss": 0 };
-  const itemCounts = new Map<string, { setName: DropSet; itemName: string; quantity: number }>();
-  for (const entry of entries) totals[entry.setName] += entry.quantity;
-  for (const { setName, itemName, quantity } of visibleEntries) {
+  const itemCounts = new Map<string, { setName: DropSet; itemName: string; count: number }>();
+  for (const entry of entries) totals[entry.setName] += 1;
+  for (const { setName, itemName } of visibleEntries) {
     const key = `${setName}:${itemName}`;
-    itemCounts.set(key, { setName, itemName, quantity: (itemCounts.get(key)?.quantity ?? 0) + quantity });
+    itemCounts.set(key, { setName, itemName, count: (itemCounts.get(key)?.count ?? 0) + 1 });
   }
   const rankedItems = Array.from(itemCounts.entries())
-    .sort(([, a], [, b]) => b.quantity - a.quantity || a.itemName.localeCompare(b.itemName));
+    .sort(([, a], [, b]) => b.count - a.count || a.itemName.localeCompare(b.itemName));
 
   return (
     <main className="drop-workspace">
@@ -191,12 +191,19 @@ export function DropTracker() {
                   {itemOptions.map((item) => <option key={item}>{item}</option>)}
                 </select>
               </label>
-              <label>Date
-                <input required type="date" value={draft.droppedOn} onChange={(event) => setDraft({ ...draft, droppedOn: event.target.value })} />
-              </label>
-              <label>Quantity
-                <input required type="number" min={1} max={MAX_DROP_QUANTITY} value={draft.quantity}
-                  onChange={(event) => setDraft({ ...draft, quantity: event.target.value })} />
+              <label>Weekly reset (UTC)
+                <select value={draft.weeklyReset} onChange={(event) => {
+                  const reset = event.target.value;
+                  if (reset === "earlier") setWeeksShown((count) => count + WEEKS_PER_PAGE);
+                  else setDraft({ ...draft, weeklyReset: reset });
+                }}>
+                  {resetOptions.map((reset, index) => (
+                    <option key={reset} value={reset}>
+                      {dateFormat.format(new Date(reset))}{index === 0 ? " (current)" : ""}
+                    </option>
+                  ))}
+                  <option value="earlier">Show earlier weeks…</option>
+                </select>
               </label>
               <div className="drop-actions">
                 <button type="submit" className="primary-button">{editing ? "Save changes" : "Log drop"}</button>
@@ -223,15 +230,14 @@ export function DropTracker() {
           <>
             <div className="table-scroll">
               <table>
-                <thead><tr><th>Date</th><th>Character</th><th>Item</th><th>Set</th><th>Qty</th><th>Actions</th></tr></thead>
+                <thead><tr><th>Weekly reset (UTC)</th><th>Character</th><th>Item</th><th>Set</th><th>Actions</th></tr></thead>
                 <tbody>
                   {visibleEntries.map((entry) => (
                     <tr key={entry.id}>
-                      <td><time dateTime={entry.droppedOn}>{dateFormat.format(new Date(entry.droppedOn))}</time></td>
+                      <td><time dateTime={entry.weeklyReset}>{dateFormat.format(new Date(entry.weeklyReset))}</time></td>
                       <td>{characters.get(entry.characterProfileId)}</td>
                       <td>{entry.itemName}</td>
                       <td>{entry.setName}</td>
-                      <td>{entry.quantity}</td>
                       <td><div className="drop-actions">
                         <button type="button" className="text-button" disabled={busy} onClick={() => edit(entry)} aria-label={`Edit ${entry.itemName} drop`}>Edit</button>
                         <button type="button" className="text-button danger" disabled={busy} onClick={() => void remove(entry)} aria-label={`Delete ${entry.itemName} drop`}>Delete</button>
@@ -244,9 +250,9 @@ export function DropTracker() {
             <details className="drop-item-counts">
               <summary>Drops by item</summary>
               <table>
-                <thead><tr><th>Item</th><th>Set</th><th>Qty</th></tr></thead>
+                <thead><tr><th>Item</th><th>Set</th><th>Drops</th></tr></thead>
                 <tbody>
-                  {rankedItems.map(([key, item]) => <tr key={key}><td>{item.itemName}</td><td>{item.setName}</td><td>{item.quantity}</td></tr>)}
+                  {rankedItems.map(([key, item]) => <tr key={key}><td>{item.itemName}</td><td>{item.setName}</td><td>{item.count}</td></tr>)}
                 </tbody>
               </table>
             </details>
