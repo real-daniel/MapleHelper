@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ItemLevelInput } from "@/components/item-level-input";
 import { cubeRates } from "@/components/cube-rates";
 
 type CubeType = "occult" | "master" | "meister" | "red" | "black";
@@ -580,7 +581,7 @@ export function CubeCalculator() {
             </select>
           </label>
           <label>Item level
-            <input type="number" min={71} max={300} value={itemLevel} onChange={(event) => setItemLevel(Math.min(300, Math.max(71, Number(event.target.value) || 71)))} />
+            <ItemLevelInput min={71} max={300} value={itemLevel} onCommit={setItemLevel} />
           </label>
           <label>Desired tier
             <select value={boundedDesiredTier} onChange={(event) => setDesiredTier(Number(event.target.value) as Tier)}>

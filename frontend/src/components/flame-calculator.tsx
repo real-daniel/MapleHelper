@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ItemLevelInput } from "@/components/item-level-input";
 import {
   flameHpMp, flameWeaponAttack, MESO_FLAME_RESET_COST, mesoFlameChanceAtLeast, mixedFlameStat, pureFlameStat,
   type FlameEquipmentKind,
@@ -51,7 +52,7 @@ export function FlameCalculator() {
         <h2>Equipment</h2>
         <div className="field-grid">
           <label>Equipment level
-            <input type="number" min={1} max={300} value={level} onChange={(event) => setLevel(Math.min(300, Math.max(1, Number(event.target.value) || 1)))} />
+            <ItemLevelInput min={1} max={300} value={level} onCommit={setLevel} />
           </label>
           <label>Weapon attack / magic attack
             <input type="number" min={0} disabled={equipmentKind !== "weapon"} value={baseAttack} onChange={(event) => setBaseAttack(Math.max(0, Number(event.target.value) || 0))} />

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { ItemLevelInput } from "@/components/item-level-input";
 import {
   loadStarForceSettings,
   saveStarForceSettings,
@@ -140,7 +141,19 @@ export function StarForceCalculator() {
       <section>
         <h2>Equipment</h2>
           <div className="field-grid">
-            <label>Equipment level<input type="number" min={1} max={250} value={level} onChange={(e) => { const value = Math.min(250, Math.max(1, Number(e.target.value) || 1)); setLevel(value); setCurrent(Math.min(current, maxStars(value))); setTarget(Math.min(target, maxStars(value))); }} /></label>
+            <label>Equipment level
+              <ItemLevelInput
+                min={1}
+                max={250}
+                value={level}
+                onCommit={(value) => {
+                  const cap = maxStars(value);
+                  setLevel(value);
+                  setCurrent(Math.min(current, cap));
+                  setTarget(Math.min(target, cap));
+                }}
+              />
+            </label>
             <label>Spare cost (mesos)<input type="number" min={0} value={spareCost || ""} placeholder="Optional" onChange={(e) => setSpareCost(Math.max(0, Number(e.target.value) || 0))} /></label>
             <label>Current stars<input type="number" min={0} max={cap} value={current} onChange={(e) => setBounded(setCurrent, e.target.value, cap)} /></label>
             <label>Target stars<input type="number" min={0} max={cap} value={target} onChange={(e) => setBounded(setTarget, e.target.value, cap)} /></label>
