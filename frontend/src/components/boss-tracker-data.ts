@@ -14,9 +14,6 @@ export type BossDefinition = {
 export const BOSSES: BossDefinition[] = [
   { key: "zakum", name: "Zakum", period: "WEEKLY", difficulties: [{ name: "Chaos", crystalValue: 81_000_000 }] },
   { key: "magnus", name: "Magnus", period: "WEEKLY", difficulties: [{ name: "Hard", crystalValue: 95_060_000 }] },
-  { key: "hilla", name: "Hilla", period: "WEEKLY", difficulties: [{ name: "Hard", crystalValue: 56_250_000 }] },
-  { key: "pink-bean", name: "Pink Bean", period: "WEEKLY", difficulties: [{ name: "Chaos", crystalValue: 64_000_000 }] },
-  { key: "cygnus", name: "Cygnus", period: "WEEKLY", difficulties: [{ name: "Easy", crystalValue: 45_560_000 }, { name: "Normal", crystalValue: 72_250_000 }] },
   { key: "von-bon", name: "Von Bon", period: "WEEKLY", difficulties: [{ name: "Chaos", crystalValue: 81_000_000 }] },
   { key: "pierre", name: "Pierre", period: "WEEKLY", difficulties: [{ name: "Chaos", crystalValue: 81_000_000 }] },
   { key: "crimson-queen", name: "Crimson Queen", period: "WEEKLY", difficulties: [{ name: "Chaos", crystalValue: 81_000_000 }] },

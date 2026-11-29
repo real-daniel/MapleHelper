@@ -124,6 +124,64 @@ describe("saved boss presets and account API", () => {
     expect((await (await request("/account", "GET", undefined, 2)).json()).weeklyPlan).toBe(0);
   });
 
+  it("applies difficulty-specific party caps to saved plans", async () => {
+    const save = (bossKey, difficulty) => request("", "PUT", { ...entry, characterProfileId: 1, bossKey, difficulty, partySize: 6 });
+
+    for (const [bossKey, difficulty, partySize] of [
+      ["lotus", "Hard", 6], ["lotus", "Extreme", 2], ["first-adversary", "Easy", 3],
+      ["malefic-star", "Hard", 3], ["limbo", "Hard", 3], ["baldrix", "Normal", 3],
+      ["jupiter", "Normal", 3], ["kalos", "Extreme", 6], ["kaling", "Extreme", 6],
+    ]) {
+      const response = await save(bossKey, difficulty);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ bossKey, difficulty, partySize });
+    }
+  });
+
+  it("uses valid party sizes for legacy plans, income, and presets", async () => {
+    await request("", "PUT", { ...entry, characterProfileId: 1, difficulty: "Extreme" });
+    const preset = await savePreset();
+    database.prepare("UPDATE boss_tracker_entries SET party_size=6").run();
+    database.prepare("UPDATE boss_tracker_presets SET entries_json=? WHERE id=?")
+      .run(JSON.stringify([{ ...entry, difficulty: "Extreme", partySize: 6 }]), preset.id);
+
+    const plan = await (await request("?characterProfileId=1")).json();
+    expect(plan[0].partySize).toBe(2);
+    expect(await (await request("/account")).json()).toMatchObject({ weeklyPlan: 300, weeklyCleared: 300 });
+    const applied = await (await request(`/presets/${preset.id}/apply`, "POST", { characterProfileId: 2 })).json();
+    expect(applied[0]).toMatchObject({ difficulty: "Extreme", partySize: 2, cleared: false });
+  });
+
+  it("excludes retired weekly bosses from existing plans, presets, and account income", async () => {
+    await request("", "PUT", { ...entry, characterProfileId: 1 });
+    const retired = [
+      { ...entry, bossKey: "cygnus", bossName: "Cygnus", difficulty: "Normal" },
+      { ...entry, bossKey: "hilla", bossName: "Hilla" },
+      { ...entry, bossKey: "pink-bean", bossName: "Pink Bean", difficulty: "Chaos" },
+    ];
+    const insertLegacy = database.prepare(`INSERT INTO boss_tracker_entries
+      (app_user_id,character_profile_id,boss_key,boss_name,difficulty,reset_period,crystal_value,party_size,tracked,cleared,created_at,updated_at)
+      VALUES (1,1,?,?,?,'WEEKLY',600,3,1,1,'now','now')`);
+    for (const boss of retired) {
+      insertLegacy.run(boss.bossKey, boss.bossName, boss.difficulty);
+      expect((await request("", "PUT", { ...boss, characterProfileId: 1 })).status).toBe(400);
+    }
+
+    const plan = await (await request("?characterProfileId=1")).json();
+    expect(plan.map((boss) => boss.bossKey)).toEqual(["lotus"]);
+    expect(await (await request("/account")).json()).toMatchObject({ planned: 1, cleared: 1, weeklyPlan: 200, weeklyCleared: 200 });
+
+    const preset = await savePreset();
+    const updatePreset = database.prepare("UPDATE boss_tracker_presets SET entries_json=? WHERE id=?");
+    updatePreset.run(JSON.stringify([...retired, entry]), preset.id);
+    const apply = () => request(`/presets/${preset.id}/apply`, "POST", { characterProfileId: 1 });
+    expect(await (await apply()).json()).toEqual([expect.objectContaining(entry)]);
+
+    updatePreset.run(JSON.stringify(retired), preset.id);
+    expect((await apply()).status).toBe(400);
+    expect(await (await request("?characterProfileId=1")).json()).toEqual([expect.objectContaining(entry)]);
+  });
+
   it("replaces selections atomically, retains matching clears, and does not copy source clears", async () => {
     const preset = await savePreset();
     expect((await request("", "PUT", { characterProfileId: 2, ...entry })).status).toBe(200);

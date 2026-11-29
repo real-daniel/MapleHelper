@@ -6,6 +6,7 @@ import { AccountBossIncome } from "@/components/account-boss-income";
 import { apiFetch } from "@/lib/api";
 import { BOSSES, formatMeso, type ResetPeriod } from "@/components/boss-tracker-data";
 import { CHARACTER_CRYSTAL_LIMIT, characterBossIncome, countedWeeklyBosses } from "../../../shared/boss-income";
+import { maxBossPartySize } from "../../../shared/boss-party-size";
 
 type SavedEntry = {
   bossKey: string;
@@ -118,6 +119,7 @@ export function BossTracker({ profileId, characterName, incomeRevision, onPlanCh
     const previous = persistedRows.current.find((row) => row.bossKey === key);
     if (!row || !previous) return false;
     const next = { ...row, ...change };
+    next.partySize = Math.min(next.partySize, maxBossPartySize(next.bossKey, next.difficulty));
     if (!next.tracked) next.cleared = false;
     setRows((current) => current.map((row) => row.bossKey === key ? next : row));
     setSaving(key);
@@ -384,6 +386,7 @@ export function BossTracker({ profileId, characterName, incomeRevision, onPlanCh
             const editor = row.tracked && crystalEditor?.bossKey === row.bossKey ? crystalEditor : null;
             const outsideLimit = row.tracked && row.resetPeriod === "WEEKLY" && !countedKeys.has(row.bossKey);
             const boss = BOSSES.find((item) => item.key === row.bossKey)!;
+            const partyLimit = maxBossPartySize(row.bossKey, row.difficulty);
             return (
               <li key={row.bossKey} className={row.cleared ? "boss-card is-cleared" : "boss-card"}>
                 <div className="boss-card-row">
@@ -411,7 +414,7 @@ export function BossTracker({ profileId, characterName, incomeRevision, onPlanCh
                         {boss.difficulties.map(({ name }) => <option key={name}>{name}</option>)}
                       </select>
                       <select aria-label={`${row.bossName} party size`} value={row.partySize} disabled={saving !== null} onChange={(event) => void updateRow(row.bossKey, { partySize: Number(event.target.value) })}>
-                        {[1, 2, 3, 4, 5, 6].map((size) => <option key={size} value={size}>{size === 1 ? "Solo" : `Party of ${size}`}</option>)}
+                        {Array.from({ length: partyLimit }, (_, index) => index + 1).map((size) => <option key={size} value={size}>{size === 1 ? "Solo" : `Party of ${size}`}</option>)}
                       </select>
                       {row.tracked && <button className="text-button" type="button" aria-label={`Edit ${row.bossName} crystal value`} aria-expanded={Boolean(editor)} disabled={saving !== null} onClick={() => setCrystalEditor(editor ? null : { bossKey: row.bossKey, draft: null })}>Crystal</button>}
                     </div>

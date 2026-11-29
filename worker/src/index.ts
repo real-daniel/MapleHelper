@@ -6,9 +6,10 @@ import type { AppBindings, EquipmentSlot } from "./types";
 import { EQUIPMENT_SLOTS } from "./types";
 import { extractEquipment, extractStatEquivalencies } from "./vision";
 import { equipmentSlotCapacity, resolveEquipmentSlotIndex } from "./equipment/slots";
-import { parseBossEntry, parsePresetEntries } from "./boss-tracker";
+import { isRetiredBoss, parseBossEntry, parsePresetEntries } from "./boss-tracker";
 import { dropTracker } from "./drop-tracker";
 import { accountBossIncome, type BossPlanEntry } from "../../shared/boss-income";
+import { maxBossPartySize } from "../../shared/boss-party-size";
 
 const app = new Hono<AppBindings>();
 
@@ -195,7 +196,7 @@ app.get("/api/v1/boss-tracker/account", async (c) => {
   const rows = await c.env.DB.prepare(`SELECT character_profile_id,boss_key,boss_name,difficulty,reset_period,
     crystal_value,party_size,tracked,cleared FROM boss_tracker_entries WHERE app_user_id=? ORDER BY character_profile_id,boss_key`)
     .bind(currentUser(c).id).all<Record<string, unknown>>();
-  const entries = rows.results.map(publicBossEntry) as (BossPlanEntry & { characterProfileId: number })[];
+  const entries = publicBossEntries(rows.results) as (BossPlanEntry & { characterProfileId: number })[];
   return c.json(accountBossIncome(entries));
 });
 
@@ -259,7 +260,7 @@ app.post("/api/v1/boss-tracker/presets/:id/apply", async (c) => {
     c.env.DB.prepare(`UPDATE boss_tracker_entries SET tracked=0,cleared=0,updated_at=?
       WHERE app_user_id=? AND character_profile_id=?
       AND boss_key NOT IN (SELECT json_extract(value,'$.bossKey') FROM json_each(?))`)
-      .bind(now, userId, profileId, preset.entries_json),
+      .bind(now, userId, profileId, JSON.stringify(entries)),
     ...entries.map((entry) => c.env.DB.prepare(`INSERT INTO boss_tracker_entries
       (app_user_id,character_profile_id,boss_key,boss_name,difficulty,reset_period,crystal_value,party_size,tracked,cleared,created_at,updated_at)
       VALUES (?,?,?,?,?,?,?,?,1,0,?,?) ON CONFLICT(app_user_id,character_profile_id,boss_key) DO UPDATE SET
@@ -271,7 +272,7 @@ app.post("/api/v1/boss-tracker/presets/:id/apply", async (c) => {
   const rows = await c.env.DB.prepare(`SELECT boss_key,boss_name,difficulty,reset_period,crystal_value,
     party_size,tracked,cleared FROM boss_tracker_entries WHERE app_user_id=? AND character_profile_id=? ORDER BY boss_name`)
     .bind(userId, profileId).all<Record<string, unknown>>();
-  return c.json(rows.results.map(publicBossEntry));
+  return c.json(publicBossEntries(rows.results));
 });
 
 app.get("/api/v1/boss-tracker", async (c) => {
@@ -282,7 +283,7 @@ app.get("/api/v1/boss-tracker", async (c) => {
     party_size,tracked,cleared,updated_at FROM boss_tracker_entries
     WHERE app_user_id=? AND character_profile_id=? ORDER BY boss_name`)
     .bind(userId, profileId).all<Record<string, unknown>>();
-  return c.json(rows.results.map(publicBossEntry));
+  return c.json(publicBossEntries(rows.results));
 });
 
 app.put("/api/v1/boss-tracker", async (c) => {
@@ -292,6 +293,7 @@ app.put("/api/v1/boss-tracker", async (c) => {
   if (profileId == null) throw new HttpError(400, "characterProfileId is required.");
   await profileById(c.env.DB, profileId, userId);
   const { bossKey, bossName, difficulty, resetPeriod, crystalValue, partySize, tracked, cleared } = parseBossEntry(body);
+  if (isRetiredBoss(bossKey)) throw new HttpError(400, "This boss is no longer in the weekly tracker.");
   const now = new Date().toISOString();
   await c.env.DB.prepare(`INSERT INTO boss_tracker_entries
     (app_user_id,character_profile_id,boss_key,boss_name,difficulty,reset_period,crystal_value,party_size,tracked,cleared,created_at,updated_at)
@@ -544,9 +546,14 @@ function parseJsonObject(value: unknown): Record<string, number> | null {
   }
 }
 
+function publicBossEntries(rows: Record<string, unknown>[]) {
+  return rows.filter((row) => !isRetiredBoss(String(row.boss_key))).map(publicBossEntry);
+}
+
 function publicBossEntry(row: Record<string, unknown>) {
   return {
     ...camelRow(row),
+    partySize: Math.min(Number(row.party_size), maxBossPartySize(String(row.boss_key), String(row.difficulty))),
     tracked: Boolean(row.tracked),
     cleared: Boolean(row.cleared),
   };
