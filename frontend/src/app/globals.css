@@ -325,14 +325,13 @@ dd { margin: 0; }
 .boss-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .boss-heading h2 { margin-bottom: 2px; }
 .boss-heading p { margin: 0; color: var(--muted); font-size: 12px; }
-.boss-panel-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
-.boss-panel-buttons button { min-height: 34px; padding: 4px 10px; font-size: 12px; }
-.boss-panel-buttons button[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.boss-heading-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+.boss-heading-controls button { min-height: 34px; padding: 4px 10px; font-size: 12px; }
+.boss-heading-controls button[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-soft); }
 .boss-panels section { padding: 14px; }
 .boss-panels section h3 { margin-bottom: 0; }
 .boss-panels .boss-summary { margin-top: 10px; }
 .boss-income-note { margin: 10px 0 0; }
-.boss-bulk-actions:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; }
 .account-boss-income { margin: 16px 0; }
 .boss-preset-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 10px; }
 .boss-preset-form label { flex: 1; min-width: min(100%, 170px); }

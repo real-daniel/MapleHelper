@@ -23,7 +23,7 @@ type BossPreset = { id: number; name: string };
 type CrystalEditor = { bossKey: string; draft: string | null };
 
 const FILTERS = { all: "All", tracked: "Planned", remaining: "To clear", cleared: "Cleared" };
-const PANELS = { presets: "Presets", income: "Income", actions: "Bulk actions" };
+const PANELS = { presets: "Presets", income: "Income" };
 type Filter = keyof typeof FILTERS;
 type Panel = keyof typeof PANELS;
 
@@ -296,11 +296,13 @@ export function BossTracker({ profileId, characterName, incomeRevision, onPlanCh
           <h2>Boss tracker</h2>
           <p role="status">{totals.cleared} of {totals.planned} planned bosses cleared</p>
         </div>
-        <div className="boss-panel-buttons" aria-label="Tracker options" role="group">
+        <div className="boss-heading-controls" aria-label="Tracker controls" role="group">
           {(Object.entries(PANELS) as [Panel, string][]).map(([value, label]) => (
             <button className="secondary-button" key={value} type="button" aria-expanded={panel === value}
               aria-controls={`boss-panel-${value}`} onClick={() => setPanel(panel === value ? null : value)}>{label}</button>
           ))}
+          <button className="secondary-button" type="button" onClick={() => void clearAllPlanned()} disabled={saving !== null || totals.cleared === totals.planned}>{saving === "clear-all" ? "Clearing…" : "Clear all"}</button>
+          <button className="secondary-button" type="button" onClick={resetClears} disabled={saving !== null || totals.cleared === 0}>{saving === "reset" ? "Resetting…" : "Reset all"}</button>
         </div>
       </div>
 
@@ -364,10 +366,6 @@ export function BossTracker({ profileId, characterName, incomeRevision, onPlanCh
           {presetError && <p role="alert">{presetError}</p>}
         </section>
 
-        <section id="boss-panel-actions" className="boss-bulk-actions" aria-label="Bulk actions" hidden={panel !== "actions"}>
-          <button className="secondary-button" type="button" onClick={() => void clearAllPlanned()} disabled={saving !== null || totals.planned === 0 || totals.cleared === totals.planned}>{saving === "clear-all" ? "Marking clears…" : "Mark all planned as cleared"}</button>
-          <button className="secondary-button" type="button" onClick={resetClears} disabled={saving !== null || totals.cleared === 0}>{saving === "reset" ? "Resetting…" : "Reset clears"}</button>
-        </section>
       </div>
 
       <div className="boss-toolbar">
