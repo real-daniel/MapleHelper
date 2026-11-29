@@ -7,11 +7,13 @@ import { EQUIPMENT_SLOTS } from "./types";
 import { extractEquipment, extractStatEquivalencies } from "./vision";
 import { equipmentSlotCapacity, resolveEquipmentSlotIndex } from "./equipment/slots";
 import { parseBossEntry, parsePresetEntries } from "./boss-tracker";
+import { dropTracker } from "./drop-tracker";
 import { accountBossIncome, type BossPlanEntry } from "../../shared/boss-income";
 
 const app = new Hono<AppBindings>();
 
 app.onError((error, c) => errorResponse(c, error));
+app.route("/api/v1/drop-tracker", dropTracker);
 app.get("/health", (c) => c.json({ status: "UP" }));
 app.get("/oauth2/authorization/discord", beginDiscordLogin);
 app.get("/login/oauth2/code/discord", finishDiscordLogin);
