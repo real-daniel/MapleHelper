@@ -8,7 +8,7 @@ import {
 
 const trackerPath = "/api/v1/drop-tracker";
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
-const WEEKS_PER_PAGE = 52;
+const PREVIOUS_RESET_WEEKS = 2;
 const emptyDraft = {
   characterProfileId: "", setName: DROP_SETS[0] as DropSet, itemName: "", weeklyReset: "",
 };
@@ -30,7 +30,6 @@ export function DropTracker() {
   const [data, setData] = useState<DropTrackerData | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [draft, setDraft] = useState(emptyDraft);
-  const [weeksShown, setWeeksShown] = useState(WEEKS_PER_PAGE);
   const [editing, setEditing] = useState<DropEntry | null>(null);
   const [characterFilter, setCharacterFilter] = useState("");
   const [setFilter, setSetFilter] = useState("");
@@ -38,6 +37,12 @@ export function DropTracker() {
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const editSelect = useRef<HTMLSelectElement>(null);
+  const now = new Date();
+  const recentResets = Array.from({ length: PREVIOUS_RESET_WEEKS + 1 }, (_, index) => bossWeeklyReset(now, index));
+  const resetOptions = editing && !recentResets.includes(editing.weeklyReset)
+    ? [...recentResets, editing.weeklyReset]
+    : recentResets;
+  const selectedReset = resetOptions.includes(draft.weeklyReset) ? draft.weeklyReset : recentResets[0];
 
   useEffect(() => {
     const controller = new AbortController();
@@ -72,7 +77,8 @@ export function DropTracker() {
   }
 
   function resetDraft(characterProfileId: string, setName: DropSet) {
-    setDraft((current) => ({ ...emptyDraft, characterProfileId, setName, weeklyReset: current.weeklyReset }));
+    const weeklyReset = recentResets.includes(selectedReset) ? selectedReset : recentResets[0];
+    setDraft({ ...emptyDraft, characterProfileId, setName, weeklyReset });
     setEditing(null);
   }
 
@@ -86,7 +92,7 @@ export function DropTracker() {
       const response = await dropRequest(editing ? `${trackerPath}/${editing.id}` : trackerPath, "Could not save the drop.", {
         method: editing ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...draft, characterProfileId: Number(draft.characterProfileId) }),
+        body: JSON.stringify({ ...draft, characterProfileId: Number(draft.characterProfileId), weeklyReset: selectedReset }),
       });
       const saved: DropEntry = await response.json();
       setData((current) => current && { ...current, entries: [...current.entries.filter((entry) => entry.id !== saved.id), saved] });
@@ -133,9 +139,6 @@ export function DropTracker() {
   const characters = new Map(data.characters.map((character) => [character.id, characterLabel(character)]));
   const itemOptions = data.items.filter((item) => item.setName === draft.setName).map((item) => item.itemName);
   if (editing?.setName === draft.setName && !itemOptions.includes(editing.itemName)) itemOptions.push(editing.itemName);
-  const now = new Date();
-  const resetOptions = Array.from({ length: weeksShown }, (_, index) => bossWeeklyReset(now, index));
-  if (!resetOptions.includes(draft.weeklyReset)) resetOptions.push(draft.weeklyReset);
   const entries = data.entries
     .filter((entry) => !characterFilter || String(entry.characterProfileId) === characterFilter)
     .sort((a, b) => b.weeklyReset.localeCompare(a.weeklyReset) || b.id - a.id);
@@ -192,17 +195,12 @@ export function DropTracker() {
                 </select>
               </label>
               <label>Weekly reset (UTC)
-                <select value={draft.weeklyReset} onChange={(event) => {
-                  const reset = event.target.value;
-                  if (reset === "earlier") setWeeksShown((count) => count + WEEKS_PER_PAGE);
-                  else setDraft({ ...draft, weeklyReset: reset });
-                }}>
+                <select value={selectedReset} onChange={(event) => setDraft({ ...draft, weeklyReset: event.target.value })}>
                   {resetOptions.map((reset, index) => (
                     <option key={reset} value={reset}>
                       {dateFormat.format(new Date(reset))}{index === 0 ? " (current)" : ""}
                     </option>
                   ))}
-                  <option value="earlier">Show earlier weeks…</option>
                 </select>
               </label>
               <div className="drop-actions">
