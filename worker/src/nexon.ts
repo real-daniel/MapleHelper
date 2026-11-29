@@ -41,8 +41,8 @@ export async function importCharacter(baseUrl: string, nameValue: string | undef
   if (!/^[A-Za-z0-9]{1,20}$/.test(name)) throw new HttpError(400, "name must contain 1-20 letters or numbers.");
   const region = parseRegion(regionValue);
   const path = region === "NORTH_AMERICA" ? "na" : "eu";
-  const api = new URL(`/api/maplestory/no-auth/ranking/v2/${path}`, baseUrl);
-  api.search = new URLSearchParams({ type: "overall", id: "weekly", reboot_index: "0", page_index: "1", character_name: name }).toString();
+  const api = new URL(`/api/maplestory/ranking/v1/no-auth/${path}/overall`, baseUrl);
+  api.search = new URLSearchParams({ id: "weekly", reboot_index: "0", page_index: "1", character_name: name }).toString();
   let response: Response;
   try {
     response = await fetch(api, { headers: { "User-Agent": "MapleHelper/1.0 (Cloudflare Workers)" }, signal: AbortSignal.timeout(10_000) });
