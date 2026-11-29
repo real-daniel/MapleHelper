@@ -19,7 +19,7 @@ type SavedEntry = {
 };
 type BossState = SavedEntry;
 type BossPreset = { id: number; name: string };
-type BossEditor = { bossKey: string; difficulty: string; partySize: number; crystalValue: string };
+type CrystalEditor = { bossKey: string; draft: string | null };
 
 const FILTERS = { all: "All", tracked: "Planned", remaining: "To clear", cleared: "Cleared" };
 const PANELS = { presets: "Presets", income: "Income", actions: "Bulk actions" };
@@ -47,7 +47,7 @@ export function BossTracker({ profileId, characterName, incomeRevision, onPlanCh
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [panel, setPanel] = useState<Panel | null>(null);
-  const [bossEditor, setBossEditor] = useState<BossEditor | null>(null);
+  const [crystalEditor, setCrystalEditor] = useState<CrystalEditor | null>(null);
   const [entriesLoading, setEntriesLoading] = useState(true);
   const [planLoaded, setPlanLoaded] = useState(false);
   const [saving, setSaving] = useState<string | null>(null);
@@ -141,14 +141,10 @@ export function BossTracker({ profileId, characterName, incomeRevision, onPlanCh
     }
   }
 
-  async function saveBossSettings(event: FormEvent<HTMLFormElement>, editor: BossEditor) {
+  async function saveCrystalValue(event: FormEvent<HTMLFormElement>, row: BossState, editor: CrystalEditor) {
     event.preventDefault();
-    const saved = await updateRow(editor.bossKey, {
-      difficulty: editor.difficulty,
-      partySize: editor.partySize,
-      crystalValue: Number(editor.crystalValue),
-    });
-    if (saved) setBossEditor(null);
+    const crystalValue = editor.draft === null ? row.crystalValue : Number(editor.draft);
+    if (await updateRow(row.bossKey, { crystalValue })) setCrystalEditor(null);
   }
 
   async function resetClears() {
@@ -277,7 +273,7 @@ export function BossTracker({ profileId, characterName, incomeRevision, onPlanCh
       const loaded = DEFAULT_ROWS.map((row) => ({ ...row, ...byKey.get(row.bossKey) }));
       persistedRows.current = loaded;
       setRows(loaded);
-      setBossEditor(null);
+      setCrystalEditor(null);
       setMessage(`Applied preset to ${characterName}.`);
       onPlanChange();
     } catch (error) {
@@ -385,45 +381,49 @@ export function BossTracker({ profileId, characterName, incomeRevision, onPlanCh
       {visibleRows.length ? (
         <ul className="boss-list" role="list" aria-label="Boss checklist" aria-busy={saving !== null}>
           {visibleRows.map((row) => {
-            const editor = row.tracked && bossEditor?.bossKey === row.bossKey ? bossEditor : null;
+            const editor = row.tracked && crystalEditor?.bossKey === row.bossKey ? crystalEditor : null;
             const outsideLimit = row.tracked && row.resetPeriod === "WEEKLY" && !countedKeys.has(row.bossKey);
             const boss = BOSSES.find((item) => item.key === row.bossKey)!;
             return (
               <li key={row.bossKey} className={row.cleared ? "boss-card is-cleared" : "boss-card"}>
                 <div className="boss-card-row">
                   <Image className="boss-portrait" src={`/bosses/${row.bossKey}.png`} alt="" width={48} height={57} />
-                  <div className="boss-card-name">
-                    <strong>{row.bossName}</strong>
-                    {row.tracked && <small>{row.difficulty} · {row.partySize === 1 ? "Solo" : `Party of ${row.partySize}`}</small>}
-                    {row.resetPeriod === "MONTHLY" && <small>Monthly</small>}
+                  <div className="boss-card-content">
+                    <div className="boss-card-heading">
+                      <div className="boss-card-name">
+                        <strong>{row.bossName}</strong>
+                        {row.resetPeriod === "MONTHLY" && <small>Monthly</small>}
+                      </div>
+                      <div className="boss-card-actions">
+                        <label><input aria-label={`Plan ${row.bossName}`} type="checkbox" checked={row.tracked} disabled={saving !== null} onChange={(event) => {
+                          if (editor) setCrystalEditor(null);
+                          void updateRow(row.bossKey, { tracked: event.target.checked });
+                        }} />Plan</label>
+                        {row.tracked && <label><input aria-label={`Mark ${row.bossName} cleared`} type="checkbox" checked={row.cleared} disabled={saving !== null} onChange={(event) => void updateRow(row.bossKey, { cleared: event.target.checked })} />Cleared</label>}
+                      </div>
+                    </div>
+                    <div className="boss-card-selects">
+                      <select aria-label={`${row.bossName} difficulty`} value={row.difficulty} disabled={saving !== null} onChange={(event) => {
+                        const difficulty = boss.difficulties.find(({ name }) => name === event.target.value);
+                        if (difficulty) void updateRow(row.bossKey, { difficulty: difficulty.name, crystalValue: difficulty.crystalValue });
+                      }}>
+                        {!boss.difficulties.some(({ name }) => name === row.difficulty) && <option>{row.difficulty}</option>}
+                        {boss.difficulties.map(({ name }) => <option key={name}>{name}</option>)}
+                      </select>
+                      <select aria-label={`${row.bossName} party size`} value={row.partySize} disabled={saving !== null} onChange={(event) => void updateRow(row.bossKey, { partySize: Number(event.target.value) })}>
+                        {[1, 2, 3, 4, 5, 6].map((size) => <option key={size} value={size}>{size === 1 ? "Solo" : `Party of ${size}`}</option>)}
+                      </select>
+                      {row.tracked && <button className="text-button" type="button" aria-label={`Edit ${row.bossName} crystal value`} aria-expanded={Boolean(editor)} disabled={saving !== null} onClick={() => setCrystalEditor(editor ? null : { bossKey: row.bossKey, draft: null })}>Crystal</button>}
+                    </div>
                     {panel === "income" && outsideLimit && <small className="boss-limit-note">Outside weekly income limit</small>}
-                  </div>
-                  <div className="boss-card-actions">
-                    <label><input aria-label={`Plan ${row.bossName}`} type="checkbox" checked={row.tracked} disabled={saving !== null} onChange={(event) => {
-                      if (editor) setBossEditor(null);
-                      void updateRow(row.bossKey, { tracked: event.target.checked });
-                    }} />Plan</label>
-                    {row.tracked && <>
-                      <label><input aria-label={`Mark ${row.bossName} cleared`} type="checkbox" checked={row.cleared} disabled={saving !== null} onChange={(event) => void updateRow(row.bossKey, { cleared: event.target.checked })} />Cleared</label>
-                      <button className="text-button" type="button" aria-label={`Edit ${row.bossName} settings`} aria-expanded={Boolean(editor)} disabled={saving !== null} onClick={() => setBossEditor(editor ? null : {
-                        bossKey: row.bossKey, difficulty: row.difficulty, partySize: row.partySize, crystalValue: String(row.crystalValue),
-                      })}>Edit</button>
-                    </>}
                   </div>
                 </div>
                 {editor && (
-                  <form className="boss-card-editor" aria-label={`${row.bossName} settings`} onSubmit={(event) => void saveBossSettings(event, editor)}>
-                    <label>Difficulty<select value={editor.difficulty} disabled={saving !== null} onChange={(event) => {
-                      const difficulty = boss.difficulties.find(({ name }) => name === event.target.value)!;
-                      setBossEditor({ ...editor, difficulty: difficulty.name, crystalValue: String(difficulty.crystalValue) });
-                    }}>{boss.difficulties.map(({ name }) => <option key={name}>{name}</option>)}</select></label>
-                    <label>Party size<select value={editor.partySize} disabled={saving !== null} onChange={(event) => setBossEditor({ ...editor, partySize: Number(event.target.value) })}>
-                      {[1, 2, 3, 4, 5, 6].map((size) => <option key={size} value={size}>{size === 1 ? "Solo" : size}</option>)}
-                    </select></label>
-                    <label className="boss-crystal-setting">Crystal value (mesos)<input type="number" min={0} max={100_000_000_000} required value={editor.crystalValue} disabled={saving !== null} onChange={(event) => setBossEditor({ ...editor, crystalValue: event.target.value })} /></label>
+                  <form className="boss-card-editor" aria-label={`${row.bossName} crystal value`} onSubmit={(event) => void saveCrystalValue(event, row, editor)}>
+                    <label>Crystal value (mesos)<input type="number" min={0} max={100_000_000_000} required value={editor.draft ?? String(row.crystalValue)} disabled={saving !== null} onChange={(event) => setCrystalEditor({ ...editor, draft: event.target.value })} /></label>
                     <div className="boss-card-editor-actions">
                       <button className="secondary-button" type="submit" disabled={saving !== null}>Save</button>
-                      <button className="text-button" type="button" disabled={saving !== null} onClick={() => setBossEditor(null)}>Cancel</button>
+                      <button className="text-button" type="button" disabled={saving !== null} onClick={() => setCrystalEditor(null)}>Cancel</button>
                     </div>
                   </form>
                 )}

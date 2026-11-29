@@ -355,17 +355,21 @@ dd { margin: 0; }
 .boss-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); align-items: start; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .boss-card { min-width: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
 .boss-card.is-cleared { border-color: var(--border-strong); background: var(--accent-soft); }
-.boss-card-row { display: flex; min-height: 46px; align-items: center; gap: 7px; padding: 5px 8px; }
+.boss-card-row { display: flex; align-items: center; gap: 7px; padding: 4px 8px; }
 .boss-portrait { flex: 0 0 auto; width: 32px; height: 36px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface-raised); object-fit: cover; object-position: center 24%; }
+.boss-card-content { flex: 1; min-width: 0; }
+.boss-card-heading { display: flex; align-items: center; gap: 6px; }
 .boss-card-name { flex: 1; min-width: 0; font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
-.boss-card-name small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
-.boss-card-name .boss-limit-note { color: var(--warning); }
+.boss-card-name small { margin-left: 5px; color: var(--muted); font-size: 10px; }
+.boss-limit-note { display: block; margin-top: 2px; color: var(--warning); font-size: 10px; }
 .boss-card-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 7px; }
-.boss-card-actions label { display: flex; min-height: 32px; align-items: center; gap: 3px; font-size: 11px; cursor: pointer; }
+.boss-card-actions label { display: flex; min-height: 22px; align-items: center; gap: 3px; font-size: 11px; cursor: pointer; }
 .boss-card-actions input { flex: 0 0 auto; margin: 0; }
-.boss-card-actions .text-button { min-height: 32px; padding: 0 2px; font-size: 11px; }
-.boss-card-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 10px; border-top: 1px solid var(--border); }
-.boss-crystal-setting, .boss-card-editor-actions { grid-column: 1 / -1; }
+.boss-card-selects { display: flex; align-items: center; gap: 5px; margin-top: 2px; }
+.boss-card-selects select { width: 84px; min-width: 0; min-height: 27px; padding: 2px 4px; background: var(--surface-raised); font-size: 12px; }
+.boss-card-selects select:nth-child(2) { width: 90px; }
+.boss-card-selects .text-button { margin-left: auto; padding: 4px 2px; font-size: 11px; }
+.boss-card-editor { display: grid; gap: 8px; padding: 10px; border-top: 1px solid var(--border); }
 .boss-card-editor-actions { display: flex; align-items: center; gap: 12px; }
 
 @media (max-width: 760px) {
@@ -405,6 +409,10 @@ dd { margin: 0; }
   .character-nav button, .boss-workspace .character-nav button { min-height: 36px; }
   .boss-summary { grid-template-columns: 1fr; }
   dl { grid-template-columns: 1fr; }
+}
+
+@media (pointer: coarse) {
+  .boss-card-selects select, .boss-card-selects .text-button { min-height: 34px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
