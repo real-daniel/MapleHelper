@@ -316,44 +316,57 @@ dd { margin: 0; }
 .module-content > main { margin: 0; padding: 0; }
 .module-content > main > h1:first-child { margin-top: 0; }
 
-.boss-calculator { max-width: none; margin-top: 18px; }
-.boss-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; }
-.boss-heading p { margin: 0; }
-.account-boss-income, .boss-presets { margin: 16px 0; }
+.character-workspace.boss-workspace { margin-top: 16px; }
+.boss-workspace > .workspace-heading, .boss-workspace > .character-roster { display: none; }
+.boss-character-switcher { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 7px 7px 0 0; background: var(--surface); }
+.boss-character-switcher select { width: min(100%, 300px); min-width: 0; min-height: 34px; padding: 4px 8px; }
+.boss-workspace .character-nav button { min-height: 39px; }
+.boss-calculator { margin-top: 16px; }
+.boss-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.boss-heading h2 { margin-bottom: 2px; }
+.boss-heading p { margin: 0; color: var(--muted); font-size: 12px; }
+.boss-panel-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.boss-panel-buttons button { min-height: 34px; padding: 4px 10px; font-size: 12px; }
+.boss-panel-buttons button[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.boss-panels section { padding: 14px; }
+.boss-panels section h3 { margin-bottom: 0; }
+.boss-panels .boss-summary { margin-top: 10px; }
+.boss-income-note { margin: 10px 0 0; }
+.boss-bulk-actions:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; }
+.account-boss-income { margin: 16px 0; }
 .boss-preset-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 10px; }
-.boss-preset-form label { flex: 1; min-width: 170px; }
+.boss-preset-form label { flex: 1; min-width: min(100%, 170px); }
 .boss-preset-editor { display: grid; gap: 10px; margin-top: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface-raised); }
 .boss-preset-editor p { margin: 0; }
 .boss-preset-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.boss-limit-note { display: block; margin-top: 3px; color: var(--warning); font-size: 10px; }
 .boss-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
 .boss-summary article { display: grid; gap: 4px; min-width: 0; padding: 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
 .boss-summary span { color: var(--muted); font-size: 11px; font-weight: 580; }
 .boss-summary strong { overflow: hidden; font-family: var(--font-geist-mono), monospace; font-size: 18px; font-weight: 540; text-overflow: ellipsis; }
 .boss-summary small { overflow: hidden; color: var(--faint); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
-.boss-list-section { padding: 0; overflow: hidden; }
-.boss-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; }
-.boss-toolbar input[type="search"] { width: 170px; margin-left: auto; }
+.boss-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 8px; }
+.boss-toolbar input[type="search"] { width: 220px; min-height: 36px; margin-left: auto; }
 .segmented { display: flex; padding: 2px; border: 1px solid var(--border); border-radius: 5px; }
 .segmented button { min-height: 30px; padding: 4px 10px; border: 0; border-radius: 3px; background: transparent; color: var(--muted); font-size: 12px; }
 .segmented button[aria-pressed="true"] { background: var(--surface-raised); color: var(--text); }
 .recommendation-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 16px 0 10px; }
 .recommendation-toolbar .segmented { overflow-x: auto; }
 .recommendation-toolbar button { white-space: nowrap; }
-.boss-table th { border-top: 0; }
-.boss-table td { height: 58px; padding: 8px; }
-.boss-table td:nth-child(2) { min-width: 210px; }
-.boss-identity-cell { display: flex; align-items: center; gap: 9px; }
-.boss-identity-cell > div { min-width: 0; }
-.boss-portrait { flex: 0 0 auto; width: 42px; height: 42px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface-raised); object-fit: cover; object-position: center 24%; }
-.boss-table select { min-width: 90px; }
-.boss-table .meso-input { width: 132px; }
-.boss-table .income-cell { color: var(--accent); }
-.boss-table tr.is-cleared { background: var(--accent-soft); }
-.boss-table tr.is-cleared td:nth-child(2) strong { color: var(--muted); text-decoration: line-through; }
-.period-pill { margin-left: 6px; color: var(--muted); text-transform: uppercase; vertical-align: middle; }
-.boss-source { margin: 0; padding: 11px 14px; border-top: 1px solid var(--border); font-size: 11px; }
-.boss-list-section > .message { margin: 0 12px 10px; }
+.boss-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); align-items: start; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.boss-card { min-width: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+.boss-card.is-cleared { border-color: var(--border-strong); background: var(--accent-soft); }
+.boss-card-row { display: flex; min-height: 46px; align-items: center; gap: 7px; padding: 5px 8px; }
+.boss-portrait { flex: 0 0 auto; width: 32px; height: 36px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface-raised); object-fit: cover; object-position: center 24%; }
+.boss-card-name { flex: 1; min-width: 0; font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
+.boss-card-name small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
+.boss-card-name .boss-limit-note { color: var(--warning); }
+.boss-card-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 7px; }
+.boss-card-actions label { display: flex; min-height: 32px; align-items: center; gap: 3px; font-size: 11px; cursor: pointer; }
+.boss-card-actions input { flex: 0 0 auto; margin: 0; }
+.boss-card-actions .text-button { min-height: 32px; padding: 0 2px; font-size: 11px; }
+.boss-card-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 10px; border-top: 1px solid var(--border); }
+.boss-crystal-setting, .boss-card-editor-actions { grid-column: 1 / -1; }
+.boss-card-editor-actions { display: flex; align-items: center; gap: 12px; }
 
 @media (max-width: 760px) {
   .auth-bar { padding: 10px 14px; }
@@ -377,10 +390,9 @@ dd { margin: 0; }
   .side-nav { display: flex; overflow-x: auto; }
   .side-nav button { flex: 0 0 auto; border-bottom: 2px solid transparent; border-left: 0; }
   .side-nav button[aria-pressed="true"] { border-bottom-color: var(--accent); }
-  .boss-heading { align-items: stretch; flex-direction: column; }
   .boss-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .boss-toolbar { align-items: stretch; }
-  .boss-toolbar input[type="search"] { width: 100%; margin-left: 0; order: 3; }
+  .boss-toolbar input[type="search"] { flex: 1 1 170px; width: auto; min-width: 0; margin-left: 0; }
   .field-grid { grid-template-columns: 1fr; }
 }
 
@@ -389,6 +401,8 @@ dd { margin: 0; }
   .auth-bar { min-height: 56px; }
   .auth-card { padding: 28px 22px; }
   .app-tabs button { font-size: 12px; }
+  .character-nav { flex-wrap: wrap; gap: 0 14px; padding: 0 12px; }
+  .character-nav button, .boss-workspace .character-nav button { min-height: 36px; }
   .boss-summary { grid-template-columns: 1fr; }
   dl { grid-template-columns: 1fr; }
 }

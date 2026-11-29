@@ -328,7 +328,7 @@ export function CharacterImporter() {
   }
 
   return (
-    <main className="character-workspace">
+    <main className={characterView === "bosses" ? "character-workspace boss-workspace" : "character-workspace"}>
       <div className="workspace-heading">
         <h1>Characters</h1>
         <button className="primary-button" type="button" onClick={() => setCharacterView("manage")}>+ Add character</button>
@@ -371,7 +371,7 @@ export function CharacterImporter() {
 
       {message && <p className="message">{message}</p>}
 
-      <AccountBossIncome revision={bossIncomeRevision} />
+      {characterView !== "bosses" && <AccountBossIncome revision={bossIncomeRevision} />}
 
       {characterView === "manage" ? (
         <section className="add-character-panel">
@@ -391,11 +391,23 @@ export function CharacterImporter() {
         </section>
       ) : selectedProfile ? (
         <>
-          <section className="character-hero">
+          {characterView === "bosses" ? (
+            <div className="boss-character-switcher">
+              <label htmlFor="boss-character">Character</label>
+              <select id="boss-character" value={selectedProfileId} onChange={(event) => {
+                const profileId = event.target.value;
+                setSelectedProfileId(profileId);
+                setActiveEquipmentPreset(1);
+                void loadEquipment(profileId);
+              }}>
+                {profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name} · {profile.job} · {profile.world}</option>)}
+              </select>
+            </div>
+          ) : <section className="character-hero">
             <div className="character-portrait hero-portrait">{selectedProfile.imageUrl ? <Image src={selectedProfile.imageUrl} alt={`${selectedProfile.name} avatar`} width={120} height={120} unoptimized /> : selectedProfile.name.slice(0, 1)}</div>
             <div className="character-identity"><h2>{selectedProfile.name}</h2><p>{selectedProfile.job} <span>·</span> {selectedProfile.world} <span>·</span> {selectedProfile.region === "NORTH_AMERICA" ? "North America" : "Europe"}</p></div>
             <a className="secondary-button" href={selectedProfile.sourceUrl} target="_blank" rel="noreferrer">View ranking ↗</a>
-          </section>
+          </section>}
 
           <nav className="character-nav" aria-label={`${selectedProfile.name} sections`}>
             {(["overview", "equipment", "stats", "upgrades", "bosses"] as const).map((view) => <button type="button" key={view} aria-pressed={characterView === view} onClick={() => setCharacterView(view)}>{view === "stats" ? "Stat equivalency" : view === "upgrades" ? "Upgrade plan" : view === "bosses" ? "Boss tracker" : view[0].toUpperCase() + view.slice(1)}</button>)}
@@ -420,7 +432,7 @@ export function CharacterImporter() {
 
           {characterView === "stats" && <StatEquivalencyOcr key={`${selectedProfile.id}-${selectedProfile.job}`} profileId={selectedProfile.id} characterName={selectedProfile.name} characterJob={selectedProfile.job} initialEquivalencies={selectedProfile.statEquivalencies ?? []} onSaved={(statEquivalencies) => setProfiles((current) => current.map((profile) => profile.id === selectedProfile.id ? { ...profile, statEquivalencies } : profile))} />}
 
-          {characterView === "bosses" && <BossTracker key={selectedProfile.id} profileId={selectedProfile.id} characterName={selectedProfile.name} onPlanChange={() => setBossIncomeRevision((revision) => revision + 1)} />}
+          {characterView === "bosses" && <BossTracker key={selectedProfile.id} profileId={selectedProfile.id} characterName={selectedProfile.name} incomeRevision={bossIncomeRevision} onPlanChange={() => setBossIncomeRevision((revision) => revision + 1)} />}
 
           <div className="character-footer"><span>Last synced {new Date(selectedProfile.retrievedAt).toLocaleDateString()}</span><button className="text-button danger" type="button" onClick={() => void deleteProfile(selectedProfile.id)}>Remove character</button></div>
         </>
